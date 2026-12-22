@@ -1,0 +1,47 @@
+# 实际角色卡、私人资料和导出记录
+/Hifuu/
+/秘封俱乐部角色卡/
+/秘封俱乐部CD*.md
+/秘封俱乐部技术设计.md
+/characters/merry/
+/characters/renko/
+/characters/shared/
+exports/
+backups/
+private/
+
+# 密钥、订阅和节点。只公开示例配置
+.env
+.env.*
+*.ini
+!server/config.example.ini
+*.key
+*.pem
+*.p12
+*.yml
+*.yaml
+!server/mihomo-local.yaml
+tui-clash.json
+subscription*
+*.log
+*.db
+*.db-*
+*.sqlite*
+
+# 缓存、下载的二进制和备份
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.idea/
+.vscode/
+*.bak
+*.swp
+*~
+*.zip
+*.tar
+*.rar
+*.7z
+*.gz
+*.exe
+**/mihomo

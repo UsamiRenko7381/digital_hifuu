@@ -1,6 +1,6 @@
-# 秘封俱乐部个人版 · Ubuntu 部署指南
+# Hifuu · Windows 与 Ubuntu 远程部署
 
-这套程序适合一人使用两台可信设备。Ubuntu 负责保存记录、读取角色卡和请求 Gemini。Windows 用 Python 和 OpenSSH 部署。日常可以直接在 SSH 终端聊天，也可以使用网页。服务器用 Python 3.12 以上的标准库和 SQLite，无需安装桌面、CUDA、Docker 或 Antigravity。
+在 Windows 上用 Python 和 OpenSSH 部署到一台可信的 Ubuntu 主机。角色卡、会话和模型凭据保存在主机上。只用一台电脑或从 Linux 部署时，请从[设备要求](../README.md#设备要求)和[Linux 本机部署](../README.md#linux-本机部署)开始。
 
 ```text
 Windows 终端 → ZeroTier → SSH 登录 → hifuu -renko 或 hifuu -merry
@@ -13,14 +13,22 @@ Ubuntu         → 127.0.0.1:8765  秘封俱乐部
                  └─ HTTPS → 可选的本机 Mihomo HTTP 代理 → Gemini Developer API
 ```
 
-**先确认可用范围。** 截至 2026-12-18，[Google 支持地区](https://ai.google.dev/gemini-api/docs/available-regions)未列出中国大陆。[附加条款](https://ai.google.dev/gemini-api/terms)限制实际访问和客户端提供地区，并将用途限定为面向专业或商业用途的开发者，另有年龄要求。按你先前描述的中国大陆个人娱乐用途，建议先停在第 3 步的离线联调，实际聊天选用允许该地区和用途的服务。代理可以解决部分网络连通问题，无法改变这些资格条件。以下 Gemini 实机步骤供符合条件的环境使用。
+正式对话前请核对 [Gemini API 支持地区](https://ai.google.dev/gemini-api/docs/available-regions)和[服务条款](https://ai.google.dev/gemini-api/terms)。离线演示可用来验证终端、网页和会话，无需任何密钥。
 
 ## 1. 先在 Windows 上试用页面
 
 在 PowerShell 运行，当前目录为项目根目录。
 
+第一次运行时，下面的命令会在本地创建三份简短的示例角色资料。已有目录时会跳过创建，请确保 01、02、03 每个前缀只有一份非空 Markdown 文件。完整部署会覆盖服务器上的同名角色资料。
+
 ```powershell
-Set-Location D:\digital_life
+$cards = Join-Path $PWD '秘封俱乐部角色卡'
+if (-not (Test-Path -LiteralPath $cards)) {
+    New-Item -ItemType Directory -Path $cards -ErrorAction Stop | Out-Null
+    Set-Content -Encoding UTF8 -LiteralPath "$cards\01_merry.md" -Value '你是梅莉。你总能看出风景里微妙的异样，喜欢一本正经地逗莲子。'
+    Set-Content -Encoding UTF8 -LiteralPath "$cards\02_renko.md" -Value '你是莲子。听到有趣的传闻，你总想拉上梅莉去实地验证。'
+    Set-Content -Encoding UTF8 -LiteralPath "$cards\03_world.md" -Value '莲子和梅莉在京都读大学，两人组成了秘封俱乐部。用简体中文自然交谈，只说自己的台词。'
+}
 python -X utf8 server/hifuu.py --check
 python -X utf8 server/hifuu.py --demo
 ```
@@ -31,7 +39,7 @@ python -X utf8 server/hifuu.py --demo
 
 ## 2. 让 Ubuntu 和 Windows 加入同一 ZeroTier 私网
 
-在 Ubuntu Server 26.04 LTS 的本机终端操作。用普通用户登录，安装时才用 sudo。建议把用户家目录放在 SSD，接好电源，确保预期常开时笔记本不会因合盖而休眠。
+以下命令以 Ubuntu Server 为例。使用普通用户登录，仅在安装系统软件、管理系统服务时使用 sudo。主机需在远程连接期间保持唤醒。
 
 ```bash
 sudo apt update
@@ -39,6 +47,8 @@ sudo apt install -y python3 openssh-server curl ca-certificates tar nano
 sudo systemctl enable --now ssh
 ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 ```
+
+本节示例中的 `192.0.2.10`、`192.0.2.11` 分别代表服务端和客户端，请换成自己的地址。不要将真实地址写回公开文档。
 
 如果还没装 ZeroTier，可按[官方下载页](https://www.zerotier.com/download/)安装。以下命令先下载脚本，检查后再运行。
 
@@ -53,10 +63,10 @@ sudo zerotier-cli join "$NET_ID"
 sudo zerotier-cli listnetworks
 ```
 
-在 [ZeroTier Central](https://central.zerotier.com/) 打开 Windows 已加入的私有网络，按 Ubuntu 上 `info` 的节点 ID 授权这台笔记本。再次执行 `sudo zerotier-cli listnetworks`，等到状态为 `OK`，记下 Ubuntu 的 Managed IPv4，去掉末尾的 `/24` 等掩码。建议在 Central 固定两台设备的地址。参考[加入与授权流程](https://docs.zerotier.com/start/)。
+在 [ZeroTier Central](https://central.zerotier.com/) 打开 Windows 已加入的私有网络，按 Ubuntu 上 `info` 的节点 ID 授权这台主机。再次执行 `sudo zerotier-cli listnetworks`，等到状态为 `OK`，记下 Ubuntu 的 Managed IPv4，去掉末尾的 `/24` 等掩码。建议在 Central 固定两台设备的地址。参考[加入与授权流程](https://docs.zerotier.com/start/)。
 
 - 不需要路由器公网端口映射、默认路由转发或网桥。允许两台设备之间的 SSH 连接，参见 [ZeroTier 路由器说明](https://docs.zerotier.com/routertips/)。
-- 已启用 UFW 且 SSH 受阻时，在 Ubuntu 本机执行 `sudo ufw status verbose`。按需添加窄范围规则，例如 `sudo ufw allow in on ztabc12345 from 10.1.2.4 to any port 22 proto tcp`。替换为实际 ZeroTier 接口名和 **Windows** 的虚拟 IP。不要盲目开启防火墙或删除现有规则。
+- 已启用 UFW 且 SSH 受阻时，在 Ubuntu 本机执行 `sudo ufw status verbose`。按需添加窄范围规则，例如 `sudo ufw allow in on ztEXAMPLE from 192.0.2.11 to any port 22 proto tcp`。替换为实际 ZeroTier 接口名和 **Windows** 的虚拟 IP。不要盲目开启防火墙或删除现有规则。
 - 记下服务器普通用户名，使用 `whoami` 查看。如需网页或代理服务在未登录时也运行，执行一次以下命令。仅运行交互终端可跳过。
 
 ```bash
@@ -68,11 +78,11 @@ loginctl show-user "$USER" -p Linger
 
 ### 已有安装，只更新终端
 
-如果你已经用 `code-server` 调整了服务器上的角色卡，先退出之前的聊天窗口，在 Windows PowerShell 的项目根目录运行下面的命令。将示例账号和地址换成**平时运行 Hifuu 的 Ubuntu 用户**及其 ZeroTier 地址。这个命令仅适用于已经部署过带内置 Clash 的版本。
+在 PowerShell 中进入项目根目录，先退出原来的聊天窗口。下面的命令用于已安装终端和内置代理支持的主机，只更新三个程序文件。请把用户名和示例地址换成登录这台主机所用的值。
 
 ```powershell
-Set-Location D:\digital_life
-$Remote = 'hifuu@10.1.2.3'
+# 在能看到 server 目录的项目根目录运行
+$Remote = 'hifuu@192.0.2.10'
 scp .\server\hifuu.py .\server\terminal_link.py .\server\tui.py "${Remote}:.local/share/hifuu/app/server/"
 ```
 
@@ -93,11 +103,11 @@ python -X utf8 server/tui.py --ssh $Remote -merry
 
 ### 只用 SSH 聊天
 
-先完成第 2 节的 SSH 与 ZeroTier 连接。下面示例里的 `hifuu@10.1.2.3` 代表 **Ubuntu 普通用户名和服务器的 ZeroTier IPv4**。在 Windows PowerShell 执行，首次登录时先核对主机密钥指纹。
+先完成第 2 节的 SSH 与 ZeroTier 连接。下面示例里的 `hifuu@192.0.2.10` 代表 **Ubuntu 普通用户名和服务器的 ZeroTier IPv4**。在 Windows PowerShell 执行，首次登录时先核对主机密钥指纹。
 
 ```powershell
-Set-Location D:\digital_life
-$Remote = 'hifuu@10.1.2.3'
+# 在能看到 server 目录的项目根目录运行
+$Remote = 'hifuu@192.0.2.10'
 python -X utf8 server/deploy.py $Remote --check-ssh
 python -X utf8 server/deploy.py $Remote --terminal-only
 ssh $Remote
@@ -170,7 +180,7 @@ hifuu -renko --demo # 强制离线联调，完全忽略 API Key
 
 ### 在终端内管理 Clash 订阅
 
-如果只想在运行 `hifuu -renko` 或 `hifuu -merry` 时使用代理，直接使用本节。**不需要安装第 4 节的常驻服务。** 仅在获准的网络中使用。下载订阅、发送聊天和测试 Gemini 都会产生外网流量，内置模式不会改变校园网或服务商的使用规则。
+如果只想在运行 `hifuu -renko` 或 `hifuu -merry` 时使用代理，直接使用本节。**不需要安装第 4 节的常驻服务。** 仅在获准的网络中使用。下载订阅、发送聊天和测试 Gemini 都会产生外网流量，内置模式不会改变网络运营方或服务商的使用规则。
 
 1. 在 Windows 从项目根目录重新运行 `python -X utf8 server/deploy.py $Remote --terminal-only`。部署时会一并传输项目目录中已下载并核对过的 Linux amd64 Mihomo 压缩包。若提示缺少内核，请将 [官方 v1.19.35](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.35) 的 `mihomo-linux-amd64-compatible-v1.19.35.gz` 放到 `server` 文件夹，然后重新部署。内核未加入 Git。
 2. 登录 Ubuntu 后输入 `hifuu -renko` 或 `hifuu -merry`。第一次启动时，选择「输入 HTTPS 订阅链接」，粘贴链接并按 Enter。输入用星号遮蔽。确认「保存并启动 Clash」后，服务器才会尝试下载订阅。若要跳过，请按 Esc。
@@ -187,14 +197,14 @@ hifuu -renko --demo # 强制离线联调，完全忽略 API Key
 若服务器输入链接后显示「下载失败」，说明 Ubuntu 读取订阅响应时就遇到了问题。可以在有权访问订阅的 Windows 电脑上运行以下命令。服务器只需已部署含 `clash.py` 和内核的终端版，无需重新安装或开启独立代理服务。
 
 ```powershell
-Set-Location D:\digital_life
-python -X utf8 server/setup_proxy.py hifuu@10.175.107.234 --tui
+# 在能看到 server 目录的项目根目录运行
+python -X utf8 server/setup_proxy.py hifuu@192.0.2.10 --tui
 ```
 
 在隐藏提示中粘贴 HTTPS 订阅链接，按回车。若已有导出的本地节点文件，改用以下命令，可跳过订阅下载。
 
 ```powershell
-python -X utf8 server/setup_proxy.py hifuu@10.175.107.234 --tui --file "D:\private\nodes.yaml"
+python -X utf8 server/setup_proxy.py hifuu@192.0.2.10 --tui --file "$HOME\private\nodes.yaml"
 ```
 
 - 命令中的用户名和 IP 请使用实际 SSH 登录地址。请保留 `--tui`，省略它会进入第 4 节的独立服务安装流程。不要在命令参数、提交记录或聊天中写入订阅 URL、密码和节点凭据。
@@ -215,8 +225,8 @@ python -X utf8 server/setup_proxy.py hifuu@10.175.107.234 --tui --file "D:\priva
 用实际用户名和 **Ubuntu 的 ZeroTier 地址** 替换下面两个示例值。第一次 SSH 登录请核对 Ubuntu 终端显示的主机密钥指纹。建议日常使用 [SSH 密钥登录](https://documentation.ubuntu.com/server/how-to/security/openssh-server/)。
 
 ```powershell
-Set-Location D:\digital_life
-$ServerIP = '10.1.2.3'
+# 在能看到 server 目录的项目根目录运行
+$ServerIP = '192.0.2.10'
 $Remote = "hifuu@$ServerIP"
 Test-NetConnection $ServerIP -Port 22
 ssh $Remote 'whoami'
@@ -229,7 +239,7 @@ python -X utf8 server/deploy.py $Remote --connect
 日常使用只需恢复 ZeroTier 连接并运行最后一条命令。在新的 PowerShell 窗口可以直接指定用户名和 IP。等效的原生 SSH 命令如下，二选一即可。
 
 ```powershell
-ssh -NT -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 127.0.0.1:18765:127.0.0.1:8765 hifuu@10.1.2.3
+ssh -NT -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 127.0.0.1:18765:127.0.0.1:8765 hifuu@192.0.2.10
 ```
 
 浏览器必须填写 `127.0.0.1`，不要改成服务器 IP。端口 18765 已被占用时，可以将原生命令中的 18765 和浏览器地址一起修改。参考 [OpenSSH 的 -L 参数](https://man.openbsd.org/ssh.1)。
@@ -242,17 +252,17 @@ ssh -NT -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -L 127.0.0.1:18765
 
 | 服务器的网络条件 | 建议使用的方案 | 在 `hifuu --config` 填写的端口 |
 |---|---|---|
-| 只能连到你的电脑，无法直接到达订阅节点 | 通过 SSH 借用 Windows 代理 | 17890 |
+| 只能连到客户端，无法直接到达订阅节点 | 通过 SSH 借用 Windows 代理 | 17890 |
 | 打不开 GitHub 或订阅网站，但能连接至少一个节点 | 由 Windows 下载并安装无头 Mihomo | 7890 |
 
-下文用 `hifuu@10.175.107.234` 举例，按实际能登录的账号替换。两种方法都不需要打开“允许局域网连接”，也不用修改默认路由、打开代理管理面板或在路由器映射端口。请遵守你所在地区及所用服务的要求。
+下文的 `hifuu@192.0.2.10` 是示例，请换为实际 SSH 账号和地址。两种方法都保留现有路由，不开放局域网代理或控制面板。请遵守所用网络及服务的使用要求。
 
 #### A. 借用 Windows 上的 FlClash
 
 在 Windows 上启动 FlClash，确认已选择可用的节点，假设其 HTTP 或 mixed 端口是 7890。在 PowerShell 运行以下命令。
 
 ```powershell
-ssh -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -R 127.0.0.1:17890:127.0.0.1:7890 hifuu@10.175.107.234
+ssh -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -R 127.0.0.1:17890:127.0.0.1:7890 hifuu@192.0.2.10
 ```
 
 在刚登录的 Ubuntu 终端执行以下检查。正常情况下 17890 只绑定 `127.0.0.1`，HTTPS 测试返回 200。若 `ss` 显示 `0.0.0.0`、`[::]` 或 `*`，断开该 SSH 连接，先检查 sshd 的 GatewayPorts 设置。
@@ -270,11 +280,11 @@ hifuu --config
 此方法需要服务器能连到节点。Windows 端准备好 HTTPS 订阅链接，**请勿在命令行参数中写入链接**。在 PowerShell 运行以下命令，等到隐藏输入提示后再粘贴链接。SSH 密码提示出现后再输入登录密码。
 
 ```powershell
-Set-Location D:\digital_life
-python -X utf8 server/setup_proxy.py hifuu@10.175.107.234
+# 在能看到 server 目录的项目根目录运行
+python -X utf8 server/setup_proxy.py hifuu@192.0.2.10
 ```
 
-- 程序从 Windows 获取订阅并在内存中打包，使用 SSH 将内核与节点文件传到 Ubuntu。支持带有 `proxies` 列表的 Clash YAML、常见节点 URI 和对应 Base64 订阅。只有远程 provider 引用的配置需要先导出实际节点。也可直接使用 `python -X utf8 server/setup_proxy.py hifuu@10.175.107.234 --file "D:\private\nodes.yaml"`。不要把含凭据的文件放进 Git。
+- 程序从 Windows 获取订阅并在内存中打包，使用 SSH 将内核与节点文件传到 Ubuntu。支持带有 `proxies` 列表的 Clash YAML、常见节点 URI 和对应 Base64 订阅。只有远程 provider 引用的配置需要先导出实际节点。也可直接使用 `python -X utf8 server/setup_proxy.py hifuu@192.0.2.10 --file "$HOME\private\nodes.yaml"`。不要把含凭据的文件放进 Git。
 - 内核固定为[官方 v1.19.35](https://github.com/MetaCubeX/mihomo/releases/tag/v1.19.35) 的 Linux amd64 兼容版，Windows 和 Ubuntu 各校验一次 SHA-256。Windows 如果缺少压缩包会尝试下载。Ubuntu 无需访问 GitHub，需已有 python3、tar、gzip、curl 和可用的用户级 systemd。
 - [本地配置](mihomo-local.yaml)将订阅作为[文件型节点集合](https://wiki.metacubex.one/config/proxy-providers/content/)读取，按可用性及延迟自动选节点。订阅自带的监听器、面板、DNS、路由规则不会生效。只使用自己信任的订阅。节点文件以明文保存在 `~/.config/hifuu/mihomo/nodes.yaml`，权限为 600。更新订阅时在 Windows 重跑安装命令。现有手动安装不会被脚本覆盖。
 - 首次安装会启用并启动 `hifuu-proxy.service`。安装后脚本尝试通过代理访问 `https://example.com/`。若成功，在 Ubuntu 运行 `hifuu --config`，将端口设为 **7890**。若需退出登录后持续运行，按第 2 节启用 linger。若页面服务正在运行，保存配置后执行 `systemctl --user restart hifuu`。
@@ -288,7 +298,7 @@ python -X utf8 server/setup_proxy.py hifuu@10.175.107.234
 
 使用独立的普通用户服务即可，不需要 TUN、透明代理、系统环境变量、IP 转发或者 Web 面板。以下示例假设你已有可信、获准使用、可以直接交给 Mihomo 内核运行的完整配置。只有订阅 URL 或缺少节点和规则的片段无法直接使用。保护好其中的凭据。
 
-1. 从 [Mihomo 官方发布页](https://github.com/MetaCubeX/mihomo/releases/latest) 下载 Linux amd64 兼容版本的内核压缩包（这台 i5 笔记本用 x86_64），核对发布页的校验值。将解压后的可执行文件命名为 `mihomo`，将完整配置命名为 `config.yaml`，放在项目目录之外。
+1. 从 [Mihomo 官方发布页](https://github.com/MetaCubeX/mihomo/releases/latest) 下载 Linux amd64 兼容版本的内核压缩包（在服务器上用 `uname -m` 核对，`x86_64` 对应 amd64），核对发布页的校验值。将解压后的可执行文件命名为 `mihomo`，将完整配置命名为 `config.yaml`，放在项目目录之外。
 2. 在 Windows 的另一个 PowerShell 窗口设置同一个 `$Remote`，从存放这两个文件的目录上传。已有配置时先备份，避免覆盖。
 
 ```powershell
@@ -352,7 +362,7 @@ nano ~/.config/hifuu/config.ini
 [gemini]
 api_key =
 model = gemini-3.1-flash-lite
-proxy_port = 7890
+proxy_port = 0
 ```
 
 把 Key 填到 `api_key` 右侧。只支持本机 HTTP 或 mixed 代理，端口按实际情况调整。纯 SOCKS 端口不适用。填 0 时程序直接连接 Google，未设置自动回退。如果进程已有 `GEMINI_API_KEY` 环境变量，它会优先于文件。用户级 systemd 不一定继承 SSH 终端中的变量，建议使用上述私有文件。
@@ -399,7 +409,7 @@ x-goog-api-key: <由服务器添加>
 
 ### 莲子和梅莉共用对话节奏
 
-在 code-server 中打开 `~/.local/share/hifuu/app/秘封俱乐部角色卡/03_world.md`。两位角色每轮都会读取这份文件。下面的可选片段适合放在正文末尾。已有 `<conversation_style>` 时直接编辑原段，不要重复追加。
+用文本编辑器打开 `~/.local/share/hifuu/app/秘封俱乐部角色卡/03_world.md`。两位角色每轮都会读取这份文件。下面的可选片段适合放在正文末尾。已有 `<conversation_style>` 时直接编辑原段，不要重复追加。
 
 ```text
 <conversation_style>
