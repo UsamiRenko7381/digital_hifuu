@@ -1,0 +1,13 @@
+[Unit]
+Description=Hifuu optional local HTTP proxy (Mihomo)
+
+[Service]
+Type=simple
+UMask=0077
+ExecStart=%h/.local/bin/mihomo -d %h/.config/hifuu/mihomo
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

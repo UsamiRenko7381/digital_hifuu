@@ -1,0 +1,15 @@
+[Unit]
+Description=Hifuu Club personal chat
+After=hifuu-proxy.service
+
+[Service]
+Type=simple
+UMask=0077
+WorkingDirectory=%h/.local/share/hifuu/app
+ExecStart=/usr/bin/python3 -B -u server/hifuu.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

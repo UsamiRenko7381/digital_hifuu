@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>秘封俱乐部 · 谈话录</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#232d48;--muted:#616a7c;--gold:#e7c999;--paper:#f8f6f0;--line:#deddd7}
+html{height:100%;overflow:hidden}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;
+  position:fixed;inset:0;overflow:hidden;display:grid;grid-template-columns:260px minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr)}
+button,select,textarea,input{font:inherit;color:inherit;accent-color:var(--ink)}
+button,select{cursor:pointer;border:0;background:none}
+button:disabled,select:disabled{cursor:wait;opacity:.6}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #ae8656;outline-offset:2px}
+h1,h2,strong{font-family:"Songti SC","SimSun",serif}
+aside{background:#1d2741;color:white;padding:32px 20px 24px;display:flex;flex-direction:column;min-height:0}
+h1{font-size:23px;letter-spacing:.14em;margin:0 0 26px 8px;font-weight:500}
+h1 span{display:block;font:10px/1.8 Georgia,serif;letter-spacing:.21em;color:var(--gold)}
+#new{border:1px solid #a7987e;color:#ffdfaa;border-radius:8px;padding:9px 16px;text-align:left}
+aside small{color:#afb8cb;margin:28px 8px 10px;font-size:12px;letter-spacing:.12em}
+nav{overflow:auto;min-height:0;flex:1}
+nav button{color:#d7dcea;width:100%;text-align:left;text-overflow:ellipsis;overflow:hidden;
+  white-space:nowrap;padding:10px 12px;border-radius:6px;font-size:14px}
+nav button:hover,#new:hover,nav .active{background:#34405d;color:white}
+#model{color:#c4cde0;font:12px/1.5 monospace;margin:20px 8px 0;overflow-wrap:anywhere}
+#archives{display:none}
+main{min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:auto}
+header{display:flex;align-items:center;justify-content:center;gap:12px;border-bottom:1px solid var(--line);padding:17px}
+header span,label{color:var(--muted);font-size:13px}
+header button{border-radius:24px;padding:6px 22px;background:#eae8e3}
+header button[aria-pressed=true]{background:var(--ink);color:white}
+#merry[aria-pressed=true]{background:#67537d}
+#log{overflow-y:auto;min-height:0;display:flex;flex-direction:column;padding:24px clamp(16px,5vw,78px)}
+#empty{margin:auto;text-align:center;color:var(--muted);padding:20px 0}
+svg{width:min(280px,70%);height:auto;color:#976c36}
+h2{font-size:clamp(23px,3vw,30px);font-weight:500;letter-spacing:.05em;margin:14px 0 8px;color:var(--ink)}
+#empty p{font-size:14px;margin:0}
+article{margin:0 auto;width:min(100%,760px);padding:8px 0 24px;flex:none}
+article p{margin:7px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85}
+article .question{width:fit-content;max-width:87%;margin:0 0 20px auto;padding:10px 17px;
+  background:#e7ebf0;border-radius:15px 15px 3px 15px}
+strong{font-size:18px;letter-spacing:.08em}
+.merry{color:#67537d}
+article small{margin-left:12px;color:var(--muted)}
+footer{padding:0 clamp(16px,5vw,78px) 20px}
+form{max-width:760px;margin:auto;border:1px solid #d6d5ce;border-radius:15px;
+  padding:14px 16px;background:white;box-shadow:0 5px 20px #222c4608}
+textarea{border:none;width:100%;background:none;vertical-align:top;resize:vertical;min-height:55px;max-height:26vh}
+form div{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+form button{padding:7px 19px;border-radius:8px;background:var(--ink);color:white}
+label{display:flex;gap:5px;align-items:center}
+#notice{min-height:24px;max-width:760px;margin:0 auto 5px;font-size:13px;color:var(--muted)}
+#notice.error{color:#a23a2c}
+@media(max-width:700px){
+ body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+ aside{padding:10px 14px;display:grid;grid-template-columns:1fr minmax(0,1fr) auto;gap:8px;align-items:center}
+ h1{font-size:16px;margin:0;letter-spacing:.04em}
+ h1 span,nav,aside small{display:none}
+ #model{grid-column:1/-1;margin:0;font-size:11px}
+ #archives{display:block;width:100%;background:#303b55;border-radius:5px;padding:5px;font-size:13px}
+ #new{padding:4px 10px;font-size:13px;grid-column:3;grid-row:1}
+ header{padding:10px;gap:7px}
+ footer{padding-bottom:12px}
+}
+@media(max-height:490px){
+ header{padding:5px}
+ #log{padding-block:6px}
+ #empty{padding:0}
+ #empty svg{display:none}
+ h2{margin:0;font-size:20px}
+ form{padding:6px 12px}
+ form div{margin-top:4px}
+ textarea{min-height:30px;height:32px}
+ footer{padding-bottom:6px}
+}
+</style>
+<aside>
+  <h1>秘封俱乐部<span>HIFUU · CLUB ARCHIVE</span></h1>
+  <button id="new">＋ 新会话</button>
+  <small>谈话记录</small>
+  <nav aria-label="谈话记录"></nav>
+  <select id="archives" aria-label="打开谈话记录"></select>
+  <div id="model">连接中…</div>
+</aside>
+<main>
+  <header><span>对话对象</span>
+    <button id="renko" aria-pressed="true">莲子</button>
+    <button id="merry" aria-pressed="false">梅莉</button>
+  </header>
+  <section id="log" aria-live="polite"></section>
+  <footer>
+    <div id="notice" role="status"></div>
+    <form>
+      <textarea rows="2" maxlength="2000" required aria-label="消息" placeholder="给莲子写点什么…"></textarea>
+      <div>
+        <label><input type="checkbox" id="shared">两人都知道本轮</label>
+        <button type="submit">发送 ↑</button>
+      </div>
+    </form>
+  </footer>
+</main>
+<template id="intro">
+  <div id="empty">
+    <svg viewBox="0 0 280 124" fill="none" stroke="currentColor" aria-hidden="true">
+      <path d="M4 105H276 M36 105a104 104 0 0 1 208 0 M62 105a78 78 0 0 1 156 0" opacity=".42" stroke-dasharray="3 4"/>
+      <path d="M17 86 69 67 101 76 170 36 202 50 262 18" opacity=".65"/>
+      <g fill="currentColor"><circle cx="69" cy="67" r="2"/><circle cx="101" cy="76" r="2"/>
+        <circle cx="170" cy="36" r="3"/><circle cx="202" cy="50" r="2"/>
+        <path d="m262 10 1.5 6.5L270 18l-6.5 1.5L262 26l-1.5-6.5L254 18l6.5-1.5Z"/>
+        <path d="M93 9a17 17 0 1 0 21 24A20 20 0 0 1 93 9Z"/></g>
+      <path d="m28 105 27-13 18 6 31-9 22 8 40-24 48 21 11-3 27 14" stroke="#475673" stroke-width="1.5"/>
+    </svg>
+    <h2>今晚，想和谁聊聊？</h2>
+    <p>可以随时换人。默认只有对方记得这一轮。</p>
+  </div>
+</template>
+<script>
+const $ = s => document.querySelector(s);
+const names = {renko:'莲子', merry:'梅莉'};
+const uuid = () => crypto.randomUUID().replaceAll('-', '');
+const log = $('#log'), input = $('textarea'), shared = $('#shared');
+let target = 'renko', session = uuid(), busy = false, lastRequest;
+function note(text, error=false) {
+  $('#notice').textContent = text;
+  $('#notice').className = error ? 'error' : '';
+}
+function hint() {
+  note(shared.checked ? '本轮只参考共同记录，问答对两人可见。' : '仅' + names[target] + '可见本轮。');
+}
+function selectRole(id) {
+  target = id;
+  for (const k of Object.keys(names)) $('#'+k).setAttribute('aria-pressed',String(k===id));
+  input.placeholder = '给' + names[id] + '写点什么…';
+  shared.checked = false;
+  hint();
+}
+function lock(value) {
+  busy = value;
+  document.querySelectorAll('textarea,button,input,select').forEach(el => el.disabled = value);
+}
+async function api(path, data) {
+  const opts = {headers:{'X-Hifuu':'1'}};
+  if (data) {
+    opts.method = 'POST';
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(data);
+  }
+  let result;
+  try {
+    const response = await fetch('/api/' + path, opts);
+    result = await response.json();
+  } catch { throw Error('连接中断，请检查 SSH 隧道和服务器。'); }
+  if (result.error) throw Error(result.error);
+  return result;
+}
+function add(parent, tag, text, cls='') {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  el.className = cls;
+  parent.append(el);
+  return el;
+}
+function render(turn) {
+  $('#empty')?.remove();
+  const row = add(log,'article','');
+  add(row,'p',turn.question,'question');
+  add(row,'strong',names[turn.target],turn.target);
+  add(row,'small',turn.shared?'共同记录':'私聊');
+  add(row,'p',turn.reply);
+  log.scrollTop = log.scrollHeight;
+}
+async function refresh() {
+  const data = await api('sessions');
+  $('#model').textContent = data.model==='离线联调' ? '离线联调 · Gemini 未启用' : data.model;
+  const nav = $('nav'), list = $('#archives');
+  nav.replaceChildren();
+  list.replaceChildren(new Option('会话记录',''));
+  for (const item of data.sessions) {
+    const active = session === item.session;
+    const btn = add(nav,'button',item.title,active?'active':'');
+    btn.onclick = () => openChat(item.session);
+    list.add(new Option(item.title,item.session,false,active));
+  }
+}
+async function openChat(id) {
+  if (busy) return;
+  lock(true);
+  try {
+    const rows = id ? await api('sessions/'+id) : [];
+    session = id || uuid();
+    input.value = '';
+    lastRequest = null;
+    selectRole(rows.at(-1)?.target || 'renko');
+    log.replaceChildren($('#intro').content.cloneNode(true));
+    rows.forEach(render);
+    await refresh();
+  } catch(e) { note(e.message,true); }
+  finally { lock(false); }
+}
+$('#new').onclick = () => openChat();
+$('#archives').onchange = e => openChat(e.target.value);
+for (const id of Object.keys(names)) $('#'+id).onclick = () => selectRole(id);
+shared.onchange = hint;
+input.onkeydown = e => {
+  if (e.key==='Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    if (!busy) $('form').requestSubmit();
+  }
+};
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const text = input.value.trim();
+  if (!text || busy) return;
+  const data = {target,session,shared:shared.checked,text};
+  const fingerprint = JSON.stringify(data);
+  if (lastRequest?.fingerprint !== fingerprint) lastRequest = {fingerprint,id:uuid()};
+  lock(true);
+  note('正在等待' + names[target] + '的回复…');
+  try {
+    const result = await api('chat',{...data,request_id:lastRequest.id});
+    render({...data,question:text,reply:result.reply});
+    input.value = '';
+    lastRequest = null;
+    shared.checked = false;
+    hint();
+    await refresh();
+  } catch(e) { note(e.message,true); }
+  finally { lock(false); input.focus(); }
+};
+openChat();
+</script>
+</html>

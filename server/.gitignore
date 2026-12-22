@@ -1,0 +1,5 @@
+__pycache__/
+mihomo-linux-*.gz
+nodes.yaml
+config.yaml
+config.ini
